@@ -1,0 +1,433 @@
+/**
+ * style.css — Heart Girl's Kitchen
+ * ==================================
+ * Organised by category with descriptive comments.
+ * Uses Bootstrap utility classes where possible.
+ */
+
+/* =================================================================
+   FONTS — "Press Start 2P" for authentic NES text
+   ================================================================= */
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+/* =================================================================
+   BASE / RESET — foundational page styles
+   ================================================================= */
+
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  height: 100%;
+  background: #0a0a1a;
+  font-family: 'Press Start 2P', monospace;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+}
+
+/* prevent text selection on game elements */
+#game-container,
+.game-overlay,
+.mobile-controls-wrapper {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* =================================================================
+   GAME CONTAINER — centres the canvas and overlays
+   ================================================================= */
+
+#game-container {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+}
+
+/* =================================================================
+   CANVAS — crisp pixel scaling
+   ================================================================= */
+
+#game-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  /* Scale canvas to fill available space while maintaining aspect ratio */
+  width: min(90vw, calc(90vh * 512 / 480));
+  height: min(90vh, calc(90vw * 480 / 512));
+  /* On mobile, leave room for controls */
+  max-height: 60vh;
+  border: 3px solid #333;
+  border-radius: 2px;
+  box-shadow: 0 0 20px rgba(248, 216, 0, 0.15), 0 0 60px rgba(0, 0, 0, 0.5);
+}
+
+/* desktop: allow more canvas space */
+@media (min-width: 768px) {
+  #game-canvas {
+    max-height: 85vh;
+  }
+}
+
+/* =================================================================
+   OVERLAY — full-screen menus layered on top of the canvas
+   ================================================================= */
+
+.game-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(10, 10, 26, 0.92);
+  z-index: 10;
+  color: #fcfcfc;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+/* =================================================================
+   TYPOGRAPHY — title, headings, and body text styles
+   ================================================================= */
+
+.title-text {
+  font-size: clamp(1.2rem, 4vw, 2.2rem);
+  color: #f878b8;
+  text-shadow: 2px 2px 0 #e84088, 4px 4px 0 #5c3a1e;
+  line-height: 1.6;
+}
+
+.title-heart {
+  color: #ff4466;
+  font-size: 1.1em;
+  animation: heartBeat 1.2s ease-in-out infinite;
+}
+
+.subtitle-text {
+  font-size: clamp(0.45rem, 1.5vw, 0.65rem);
+  color: #f8d800;
+  text-shadow: 1px 1px 0 #986830;
+}
+
+.hint-text {
+  font-size: clamp(0.35rem, 1.2vw, 0.5rem);
+  color: #7c7c7c;
+}
+
+.select-heading,
+.level-title,
+.complete-heading,
+.gameover-heading,
+.pause-heading {
+  font-size: clamp(0.7rem, 2.5vw, 1.1rem);
+  color: #f8d800;
+  text-shadow: 1px 1px 0 #986830;
+}
+
+.level-name {
+  font-size: clamp(0.5rem, 2vw, 0.8rem);
+  color: #f878b8;
+}
+
+.level-recipes {
+  font-size: clamp(0.35rem, 1.2vw, 0.5rem);
+  color: #bcbcbc;
+}
+
+.score-display {
+  font-size: clamp(0.5rem, 1.8vw, 0.75rem);
+  color: #f8d800;
+}
+
+.ready-text {
+  font-size: clamp(0.6rem, 2vw, 0.9rem);
+  color: #00a844;
+}
+
+/* =================================================================
+   ANIMATIONS — blinking text, heartbeat, etc.
+   ================================================================= */
+
+@keyframes heartBeat {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.2); }
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.3; }
+}
+
+.blink-text {
+  animation: blink 1s step-start infinite;
+}
+
+/* =================================================================
+   INSTRUCTIONS — how-to-play screen text styles
+   ================================================================= */
+
+.instructions-box {
+  max-width: 500px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.inst-section {
+  font-size: clamp(0.4rem, 1.3vw, 0.55rem);
+  color: #f878b8;
+  margin-bottom: 0.25rem;
+  text-shadow: 1px 1px 0 #5c3a1e;
+}
+
+.inst-line {
+  font-size: clamp(0.28rem, 0.9vw, 0.38rem);
+  color: #bcbcbc;
+  margin-bottom: 0.2rem;
+  line-height: 1.6;
+}
+
+.inst-step {
+  font-size: clamp(0.28rem, 0.9vw, 0.38rem);
+  color: #f8d800;
+  margin-bottom: 0.2rem;
+  line-height: 1.6;
+}
+
+/* =================================================================
+   BUTTONS — NES-style pixel buttons
+   ================================================================= */
+
+.btn-nes {
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(0.4rem, 1.3vw, 0.6rem);
+  color: #0a0a1a;
+  background: #f8d800;
+  border: none;
+  border-radius: 0;
+  box-shadow:
+    inset -2px -2px 0 #986830,
+    inset 2px 2px 0 #ffe84c,
+    4px 4px 0 #000;
+  cursor: pointer;
+  transition: transform 0.05s;
+}
+
+.btn-nes:hover,
+.btn-nes:focus {
+  transform: translate(1px, 1px);
+  box-shadow:
+    inset -2px -2px 0 #986830,
+    inset 2px 2px 0 #ffe84c,
+    2px 2px 0 #000;
+  color: #0a0a1a;
+  background: #ffe84c;
+}
+
+.btn-nes:active {
+  transform: translate(2px, 2px);
+  box-shadow:
+    inset -2px -2px 0 #986830,
+    inset 2px 2px 0 #ffe84c;
+}
+
+.btn-nes-alt {
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(0.4rem, 1.3vw, 0.6rem);
+  color: #fcfcfc;
+  background: #3c3c3c;
+  border: none;
+  border-radius: 0;
+  box-shadow:
+    inset -2px -2px 0 #1a1a1a,
+    inset 2px 2px 0 #7c7c7c,
+    4px 4px 0 #000;
+  cursor: pointer;
+  transition: transform 0.05s;
+}
+
+.btn-nes-alt:hover,
+.btn-nes-alt:focus {
+  transform: translate(1px, 1px);
+  box-shadow:
+    inset -2px -2px 0 #1a1a1a,
+    inset 2px 2px 0 #7c7c7c,
+    2px 2px 0 #000;
+  color: #fcfcfc;
+  background: #555;
+}
+
+.btn-nes-alt:active {
+  transform: translate(2px, 2px);
+  box-shadow:
+    inset -2px -2px 0 #1a1a1a,
+    inset 2px 2px 0 #7c7c7c;
+}
+
+/* =================================================================
+   CHARACTER SELECT — card grid for choosing a chef
+   ================================================================= */
+
+.char-select-grid {
+  max-width: 500px;
+  width: 100%;
+}
+
+.char-card {
+  background: #1a1a2e;
+  border: 2px solid #3c3c3c;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+  min-width: 140px;
+  max-width: 220px;
+  flex: 1 1 140px;
+}
+
+.char-card:hover,
+.char-card:focus {
+  border-color: #f8d800;
+  transform: scale(1.05);
+  outline: none;
+}
+
+.char-preview-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+  margin: 0 auto;
+}
+
+.char-name {
+  font-size: clamp(0.75rem, 2.5vw, 1rem);
+  color: #f878b8;
+  font-weight: bold;
+}
+
+.char-desc {
+  font-size: clamp(0.6rem, 2vw, 0.8rem);
+  color: #bcbcbc;
+  line-height: 1.4;
+}
+
+/* =================================================================
+   STAR RATING — level complete screen
+   ================================================================= */
+
+.star-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* =================================================================
+   MOBILE CONTROLS — virtual D-pad and action button
+   ================================================================= */
+
+.mobile-controls-wrapper {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 35vh;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.5rem 1rem;
+  z-index: 20;
+  pointer-events: none;
+}
+
+/* ---- D-PAD -------------------------------------------------- */
+
+.dpad {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  pointer-events: auto;
+}
+
+.dpad-btn {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  background: rgba(60, 60, 60, 0.85);
+  border: 2px solid #7c7c7c;
+  border-radius: 4px;
+  color: #fcfcfc;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.dpad-btn:active {
+  background: rgba(100, 100, 100, 0.9);
+  border-color: #f8d800;
+}
+
+.dpad-up    { left: 40px; top: 0; }
+.dpad-left  { left: 0;    top: 40px; }
+.dpad-right { left: 80px; top: 40px; }
+.dpad-down  { left: 40px; top: 80px; }
+
+.dpad-centre {
+  position: absolute;
+  left: 40px;
+  top: 40px;
+  width: 40px;
+  height: 40px;
+  background: rgba(40, 40, 40, 0.9);
+  border-radius: 2px;
+}
+
+/* ---- ACTION BUTTON ------------------------------------------ */
+
+.action-btn {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: rgba(248, 120, 184, 0.85);
+  border: 3px solid #e84088;
+  color: #fcfcfc;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+}
+
+.action-btn:active {
+  background: rgba(232, 64, 136, 0.9);
+  transform: scale(0.93);
+}
+
+/* hide mobile controls on desktop */
+@media (min-width: 768px) {
+  .mobile-controls-wrapper {
+    display: none !important;
+  }
+}
+
+/* =================================================================
+   SCROLLBAR — hide in overlays
+   ================================================================= */
+
+.game-overlay::-webkit-scrollbar {
+  width: 4px;
+}
+
+.game-overlay::-webkit-scrollbar-thumb {
+  background: #3c3c3c;
+}
+
+.game-overlay::-webkit-scrollbar-track {
+  background: transparent;
+}
