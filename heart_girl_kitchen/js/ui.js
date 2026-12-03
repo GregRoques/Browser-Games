@@ -582,26 +582,85 @@ const UI = {
     dirs.forEach(d => {
       const btn = _make('button', `dpad-btn ${d.cls}`, d.label);
       btn.setAttribute('aria-label', d.dir);
-
-      /* touch start/end */
-      btn.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        Input.setTouch(d.dir, true);
-      });
-      btn.addEventListener('touchend', (e) => {
-        e.preventDefault();
-        Input.setTouch(d.dir, false);
-      });
-      btn.addEventListener('touchcancel', () => {
-        Input.setTouch(d.dir, false);
-      });
-
       dpad.appendChild(btn);
     });
 
     /* centre of dpad (decorative) */
     const centre = _make('div', 'dpad-centre');
     dpad.appendChild(centre);
+
+    /* ---- 8-way angle-based touch handling on entire dpad ---- */
+    let activeDpadTouchId = null;
+
+    function resetDpad() {
+      Input.setTouch('up', false);
+      Input.setTouch('down', false);
+      Input.setTouch('left', false);
+      Input.setTouch('right', false);
+    }
+
+    function handleDpadTouch(touch) {
+      const rect = dpad.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = touch.clientX - cx;
+      const dy = touch.clientY - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const maxDist = rect.width / 2;
+
+      resetDpad();
+
+      if (dist < maxDist * 0.15 || dist > maxDist * 1.5) return;
+
+      const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+      if (angle > -22.5 && angle <= 22.5)        { Input.setTouch('right', true); }
+      else if (angle > 22.5 && angle <= 67.5)     { Input.setTouch('right', true); Input.setTouch('down', true); }
+      else if (angle > 67.5 && angle <= 112.5)    { Input.setTouch('down', true); }
+      else if (angle > 112.5 && angle <= 157.5)   { Input.setTouch('left', true); Input.setTouch('down', true); }
+      else if (angle > 157.5 || angle <= -157.5)  { Input.setTouch('left', true); }
+      else if (angle > -157.5 && angle <= -112.5) { Input.setTouch('left', true); Input.setTouch('up', true); }
+      else if (angle > -112.5 && angle <= -67.5)  { Input.setTouch('up', true); }
+      else if (angle > -67.5 && angle <= -22.5)   { Input.setTouch('right', true); Input.setTouch('up', true); }
+    }
+
+    dpad.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (activeDpadTouchId === null) {
+        const touch = e.changedTouches[0];
+        activeDpadTouchId = touch.identifier;
+        handleDpadTouch(touch);
+      }
+    }, { passive: false });
+
+    dpad.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeDpadTouchId) {
+          handleDpadTouch(e.changedTouches[i]);
+          break;
+        }
+      }
+    }, { passive: false });
+
+    dpad.addEventListener('touchend', (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeDpadTouchId) {
+          activeDpadTouchId = null;
+          resetDpad();
+          break;
+        }
+      }
+    }, { passive: false });
+
+    dpad.addEventListener('touchcancel', (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeDpadTouchId) {
+          activeDpadTouchId = null;
+          resetDpad();
+          break;
+        }
+      }
+    }, { passive: false });
 
     _el.mobileControls.appendChild(dpad);
 
