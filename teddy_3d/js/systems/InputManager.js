@@ -13,6 +13,15 @@ export class InputManager {
         this._boundKeyUp = (e) => this._onKeyUp(e);
 
         this._touchCallbacks = [];
+
+        // Gamepad state
+        this._gamepad = {
+            connected: false,
+            left: false,
+            right: false,
+            jump: false,
+            _prevButtons: {},
+        };
     }
 
     init() {
@@ -118,16 +127,90 @@ export class InputManager {
         }
     }
 
+    // ----- Gamepad polling -----
+
+    pollGamepad() {
+        const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+        let gp = null;
+        for (let i = 0; i < gamepads.length; i++) {
+            if (gamepads[i]) { gp = gamepads[i]; break; }
+        }
+
+        if (!gp) {
+            if (this._gamepad.connected) {
+                this._gamepad.connected = false;
+                const mc = document.getElementById('mobile-controls');
+                if (mc) mc.classList.remove('gamepad-active');
+            }
+            this._gamepad.left = this._gamepad.right = this._gamepad.jump = false;
+            return;
+        }
+
+        // Analog stick with deadzone
+        const ax0 = Math.abs(gp.axes[0]) > 0.15 ? gp.axes[0] : 0;
+        const ax1 = Math.abs(gp.axes[1]) > 0.15 ? gp.axes[1] : 0;
+
+        // D-pad (12=up,13=down,14=left,15=right) + analog stick
+        this._gamepad.left  = !!(gp.buttons[14] && gp.buttons[14].pressed) || ax0 < -0.15;
+        this._gamepad.right = !!(gp.buttons[15] && gp.buttons[15].pressed) || ax0 > 0.15;
+
+        // Non-standard controller fallback (d-pad on axes 6 & 7)
+        if (gp.mapping !== 'standard' && gp.axes.length > 7) {
+            if (gp.axes[6] < -0.5) this._gamepad.left = true;
+            if (gp.axes[6] > 0.5) this._gamepad.right = true;
+        }
+
+        // Jump: face buttons (A/B/X/Y) or D-pad Up or analog up
+        const jumpNow = !!(gp.buttons[0] && gp.buttons[0].pressed) ||
+                        !!(gp.buttons[1] && gp.buttons[1].pressed) ||
+                        !!(gp.buttons[2] && gp.buttons[2].pressed) ||
+                        !!(gp.buttons[3] && gp.buttons[3].pressed) ||
+                        !!(gp.buttons[12] && gp.buttons[12].pressed) ||
+                        ax1 < -0.15;
+        const jumpPrev = !!this._gamepad._prevButtons.jump;
+        this._gamepad.jump = jumpNow;
+
+        // Edge-detect jump for one-shot callback
+        if (jumpNow && !jumpPrev && this.onJump) {
+            this.onJump();
+        }
+
+        // Start button (9) — edge-detected for confirm
+        const startNow = !!(gp.buttons[9] && gp.buttons[9].pressed);
+        const startPrev = !!this._gamepad._prevButtons.start;
+        if (startNow && !startPrev && this.onConfirm) {
+            this.onConfirm();
+        }
+
+        // Store previous state for edge detection
+        this._gamepad._prevButtons = { jump: jumpNow, start: startNow };
+
+        // Auto-hide mobile controls on first active gamepad use
+        if (!this._gamepad.connected) {
+            let active = Math.abs(ax0) > 0.5 || Math.abs(ax1) > 0.5;
+            for (let i = 0; i < gp.buttons.length && !active; i++) {
+                if (gp.buttons[i] && gp.buttons[i].pressed) active = true;
+            }
+            if (active) {
+                this._gamepad.connected = true;
+                const mc = document.getElementById('mobile-controls');
+                if (mc) mc.classList.add('gamepad-active');
+            }
+        }
+    }
+
+    // ----- Query methods -----
+
     isJumpHeld() {
-        return this.jumpHeld;
+        return this.jumpHeld || this._gamepad.jump;
     }
 
     isLeftHeld() {
-        return this.leftHeld;
+        return this.leftHeld || this._gamepad.left;
     }
 
     isRightHeld() {
-        return this.rightHeld;
+        return this.rightHeld || this._gamepad.right;
     }
 
     showMobileControls() {

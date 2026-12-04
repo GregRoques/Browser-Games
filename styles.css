@@ -148,8 +148,4 @@
   .game-card-wide {
     grid-column: span 1;
   }
-
-  .game-card-wide .game-thumbnail {
-    aspect-ratio: 56 / 75;
-  }
 }

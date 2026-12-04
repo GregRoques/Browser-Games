@@ -220,6 +220,9 @@ export class Game {
     }
 
     _update(dt) {
+        // Poll gamepad each frame
+        this.inputManager.pollGamepad();
+
         // Always render
         this.sceneManager.render();
 
