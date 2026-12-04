@@ -1,6 +1,5 @@
 /* ======================
    Reset Styles
-   Removes default browser margins, padding, and sets consistent box-sizing
    ====================== */
 
 .reset-box-model {
@@ -11,93 +10,146 @@
 
 /* ======================
    Page Layout
-   Controls the overall page background and spacing
    ====================== */
 
 .page-body {
   min-height: 100vh;
-  background: blue;
+  background: linear-gradient(180deg, #0a0a2e 0%, #1a1a3e 100%);
+  background-attachment: fixed;
   padding: 40px 20px;
+  position: relative;
+}
+
+.page-body::before {
+  content: "";
+  position: fixed;
+  top: -20%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 80%;
+  height: 50%;
+  background: radial-gradient(ellipse at center, rgba(100, 60, 180, 0.25) 0%, transparent 70%);
+  pointer-events: none;
 }
 
 /* ======================
    Typography
-   Styles for headings and text elements
    ====================== */
 
 .page-title-games {
   font-family: 'Press Start 2P', cursive;
   color: #ffdd00;
-  text-shadow: 2px 2px 4px rgba(255, 255, 200, 0.4);
+  text-shadow:
+    0 0 10px rgba(255, 221, 0, 0.6),
+    0 0 30px rgba(255, 221, 0, 0.3),
+    2px 2px 4px rgba(0, 0, 0, 0.5);
   text-align: center;
   font-size: clamp(1.2rem, 4vw, 2.5rem);
   margin-bottom: 50px;
 }
 
-.copyright-text{
+.copyright-text {
   font-family: 'Press Start 2P', cursive;
-  color: #ffdd00;
-  font-size: .5rem;
-  margin: 2rem 0;
+  color: rgba(255, 255, 255, 0.25);
+  font-size: 0.45rem;
+  margin: 3rem 0 1rem;
   text-align: center;
 }
 
-
 /* ======================
    Game Grid
-   Flex-based layout for displaying game cards in a responsive grid
    ====================== */
 
 .game-grid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 60px;
-  max-width: 2000px;
-  margin: 5rem auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 30px;
+  max-width: 1000px;
+  margin: 3rem auto;
   padding: 0 2rem;
 }
 
-
-
 /* ======================
    Game Cards
-   Individual game link cards with hover animation
    ====================== */
 
 .game-card {
   display: block;
-  flex: 0 1 300px;
-  transition: transform 0.2s ease;
-}
-
-.game-card {
-  display: block;
-  flex: 0 1 300px;
-  transition: transform 0.2s ease;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3), 0 0 15px rgba(100, 60, 180, 0.15);
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
 .game-card:hover {
-  transform: scale(1.05);
+  transform: translateY(-8px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4), 0 0 25px rgba(100, 60, 180, 0.35);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.game-card-wide {
+  grid-column: span 2;
 }
 
 /* ======================
    Game Thumbnails
-   Responsive images displayed within each game card
    ====================== */
 
 .game-thumbnail {
   width: 100%;
   aspect-ratio: 56 / 75;
   object-fit: cover;
-  border-radius: 12px;
   display: block;
+  transition: transform 0.3s ease;
 }
 
-.game-card-wide {
-  flex: 0 1 599px;
+.game-card:hover .game-thumbnail {
+  transform: scale(1.03);
 }
 
 .game-card-wide .game-thumbnail {
   aspect-ratio: 79 / 53;
+}
+
+/* ======================
+   Game Titles
+   ====================== */
+
+.game-title {
+  display: block;
+  font-family: 'Press Start 2P', cursive;
+  font-size: 0.6rem;
+  color: #ffffff;
+  text-align: center;
+  padding: 12px 8px;
+  line-height: 1.4;
+}
+
+/* ======================
+   Responsive Breakpoints
+   ====================== */
+
+@media (max-width: 899px) {
+  .game-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+  }
+}
+
+@media (max-width: 599px) {
+  .game-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .game-card-wide {
+    grid-column: span 1;
+  }
+
+  .game-card-wide .game-thumbnail {
+    aspect-ratio: 56 / 75;
+  }
 }

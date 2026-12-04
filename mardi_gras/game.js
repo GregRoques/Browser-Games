@@ -1371,16 +1371,129 @@ function clearPressedFlags(inputState) {
 }
 
 // ============================================================
+// SECTION 7b: GAMEPAD SUPPORT
+// ============================================================
+
+var gamepadState = {
+  connected: false,
+  axes: [0, 0, 0, 0],
+  dpadUp: false,
+  dpadDown: false,
+  dpadLeft: false,
+  dpadRight: false,
+  beadLeft: false,
+  beadRight: false,
+  enterPressed: false,
+  pausePressed: false,
+  _prevButtons: {},
+};
+
+function pollGamepad() {
+  var gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+  var gp = null;
+
+  for (var i = 0; i < gamepads.length; i++) {
+    if (gamepads[i]) {
+      gp = gamepads[i];
+      break;
+    }
+  }
+
+  if (!gp) {
+    if (gamepadState.connected) {
+      gamepadState.connected = false;
+      showMobileControls();
+    }
+    gamepadState.dpadUp = false;
+    gamepadState.dpadDown = false;
+    gamepadState.dpadLeft = false;
+    gamepadState.dpadRight = false;
+    gamepadState.beadLeft = false;
+    gamepadState.beadRight = false;
+    gamepadState.enterPressed = false;
+    gamepadState.pausePressed = false;
+    gamepadState.axes = [0, 0, 0, 0];
+    return;
+  }
+
+  // Left analog stick (axes 0 & 1) with deadzone
+  gamepadState.axes[0] = Math.abs(gp.axes[0]) > 0.15 ? gp.axes[0] : 0;
+  gamepadState.axes[1] = Math.abs(gp.axes[1]) > 0.15 ? gp.axes[1] : 0;
+
+  // D-pad buttons (standard mapping: 12=up, 13=down, 14=left, 15=right)
+  gamepadState.dpadUp = !!(gp.buttons[12] && gp.buttons[12].pressed);
+  gamepadState.dpadDown = !!(gp.buttons[13] && gp.buttons[13].pressed);
+  gamepadState.dpadLeft = !!(gp.buttons[14] && gp.buttons[14].pressed);
+  gamepadState.dpadRight = !!(gp.buttons[15] && gp.buttons[15].pressed);
+
+  // Fallback for non-standard controllers (d-pad reported on axes 6 & 7)
+  if (gp.mapping !== 'standard' && gp.axes.length > 7) {
+    if (gp.axes[7] < -0.5) gamepadState.dpadUp = true;
+    if (gp.axes[7] > 0.5) gamepadState.dpadDown = true;
+    if (gp.axes[6] < -0.5) gamepadState.dpadLeft = true;
+    if (gp.axes[6] > 0.5) gamepadState.dpadRight = true;
+  }
+
+  // Face buttons — beads
+  // Button 0 (A/Cross) + Button 2 (X/Square) → beads left
+  // Button 1 (B/Circle) + Button 3 (Y/Triangle) → beads right
+  gamepadState.beadLeft = !!(gp.buttons[0] && gp.buttons[0].pressed) ||
+                          !!(gp.buttons[2] && gp.buttons[2].pressed);
+  gamepadState.beadRight = !!(gp.buttons[1] && gp.buttons[1].pressed) ||
+                           !!(gp.buttons[3] && gp.buttons[3].pressed);
+
+  // Start button (9) — enter / pause (edge-detected)
+  var startNow = !!(gp.buttons[9] && gp.buttons[9].pressed);
+  var startPrev = !!gamepadState._prevButtons[9];
+  // A/Cross (0) also acts as enter for menus
+  var btn0Now = !!(gp.buttons[0] && gp.buttons[0].pressed);
+  var btn0Prev = !!gamepadState._prevButtons[0];
+
+  gamepadState.enterPressed = (startNow && !startPrev) || (btn0Now && !btn0Prev);
+  gamepadState.pausePressed = startNow && !startPrev;
+
+  // Store previous button state for edge detection
+  gamepadState._prevButtons = {};
+  for (var bi = 0; bi < gp.buttons.length; bi++) {
+    gamepadState._prevButtons[bi] = !!(gp.buttons[bi] && gp.buttons[bi].pressed);
+  }
+
+  // Only hide touch controls once gamepad is actively used
+  if (!gamepadState.connected) {
+    var active =
+      Math.abs(gamepadState.axes[0]) > 0.5 ||
+      Math.abs(gamepadState.axes[1]) > 0.5;
+    for (var ai = 0; ai < gp.buttons.length && !active; ai++) {
+      if (gp.buttons[ai] && gp.buttons[ai].pressed) active = true;
+    }
+    if (active) {
+      gamepadState.connected = true;
+      hideMobileControls();
+    }
+  }
+}
+
+function hideMobileControls() {
+  var el = document.getElementById('mobile-controls');
+  if (el) el.classList.add('mobile-controls-hidden');
+}
+
+function showMobileControls() {
+  var el = document.getElementById('mobile-controls');
+  if (el) el.classList.remove('mobile-controls-hidden');
+}
+
+// ============================================================
 // SECTION 8: MOVEMENT & PHYSICS (Pure-ish)
 // ============================================================
 
 function computeTeddyPosition(teddy, input, dt) {
   var dx = 0;
   var dy = 0;
-  if (input.left) dx -= 1;
-  if (input.right) dx += 1;
-  if (input.up) dy -= 1;
-  if (input.down) dy += 1;
+  if (input.left || gamepadState.dpadLeft || gamepadState.axes[0] < -0.15) dx -= 1;
+  if (input.right || gamepadState.dpadRight || gamepadState.axes[0] > 0.15) dx += 1;
+  if (input.up || gamepadState.dpadUp || gamepadState.axes[1] < -0.15) dy -= 1;
+  if (input.down || gamepadState.dpadDown || gamepadState.axes[1] > 0.15) dy += 1;
 
   // Normalize diagonal
   if (dx !== 0 && dy !== 0) {
@@ -1611,7 +1724,7 @@ function updatePlaying(state, dt) {
 
   // Bead throwing (supports both tap and hold-to-auto-throw)
   state.beadCooldown = Math.max(0, state.beadCooldown - dt);
-  if ((state.input.beadLeftPressed || state.input.beadLeft) && state.beadCooldown <= 0 && state.beadsRemaining > 0) {
+  if ((state.input.beadLeftPressed || state.input.beadLeft || gamepadState.beadLeft) && state.beadCooldown <= 0 && state.beadsRemaining > 0) {
     state.beads.push(createBead(state.teddy.x, state.teddy.y, 'left', state.beadColorIndex));
     state.beadColorIndex = (state.beadColorIndex + 1) % 3;
     state.beadCooldown = BEAD_COOLDOWN;
@@ -1619,7 +1732,7 @@ function updatePlaying(state, dt) {
     state.teddy.throwFrame = 1;
     state.teddy.throwTimer = 0.2;
   }
-  if ((state.input.beadRightPressed || state.input.beadRight) && state.beadCooldown <= 0 && state.beadsRemaining > 0) {
+  if ((state.input.beadRightPressed || state.input.beadRight || gamepadState.beadRight) && state.beadCooldown <= 0 && state.beadsRemaining > 0) {
     state.beads.push(createBead(state.teddy.x, state.teddy.y, 'right', state.beadColorIndex));
     state.beadColorIndex = (state.beadColorIndex + 1) % 3;
     state.beadCooldown = BEAD_COOLDOWN;
@@ -1848,7 +1961,7 @@ function updatePlaying(state, dt) {
   }
 
   // Pause toggle
-  if (state.input.pausePressed) {
+  if (state.input.pausePressed || gamepadState.pausePressed) {
     state.paused = !state.paused;
   }
 }
@@ -2441,11 +2554,14 @@ function gameLoop(timestamp, state, ctx) {
   var dt = Math.min((timestamp - state.lastTimestamp) / 1000, 0.05);
   state.lastTimestamp = timestamp;
 
+  // Poll gamepad each frame
+  pollGamepad();
+
   switch (state.screen) {
     case 'title':
       updateTitleScreen(state, dt);
       renderTitleScreen(ctx, state);
-      if (state.input.enterPressed) {
+      if (state.input.enterPressed || gamepadState.enterPressed) {
         state.screen = 'titleFadeOut';
         state.storyFadeTimer = 0;
       }
@@ -2470,8 +2586,8 @@ function gameLoop(timestamp, state, ctx) {
     case 'story':
       updateStory(state, dt);
       renderStory(ctx, state);
-      // Skip on Enter/tap (but NOT for story3)
-      if (state.input.enterPressed && state.storyScreen !== 3) {
+      // Skip on Enter/tap/gamepad (but NOT for story3)
+      if ((state.input.enterPressed || gamepadState.enterPressed) && state.storyScreen !== 3) {
         advanceFromStory(state);
       }
       break;
@@ -2481,7 +2597,7 @@ function gameLoop(timestamp, state, ctx) {
         updatePlaying(state, dt);
       } else {
         // Check for unpause
-        if (state.input.pausePressed) {
+        if (state.input.pausePressed || gamepadState.pausePressed) {
           state.paused = false;
         }
       }
@@ -2501,7 +2617,7 @@ function gameLoop(timestamp, state, ctx) {
     case 'gameOver':
       state.titleAnimTimer += dt;
       renderGameOver(ctx, state);
-      if (state.input.enterPressed) {
+      if (state.input.enterPressed || gamepadState.enterPressed) {
         var savedInput = state.input;
         var savedStoryImages = state.storyImages;
         Object.assign(state, createInitialState());

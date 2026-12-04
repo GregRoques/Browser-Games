@@ -416,6 +416,11 @@ html, body {
   }
 }
 
+/* hide mobile controls when gamepad is active */
+.mobile-controls-wrapper.gamepad-active {
+  display: none !important;
+}
+
 /* =================================================================
    SCROLLBAR — hide in overlays
    ================================================================= */

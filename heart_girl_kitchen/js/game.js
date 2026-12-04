@@ -211,6 +211,19 @@ function _gameLoop(timestamp) {
   const dt = Math.min((timestamp - _lastTime) / 1000, 0.1);
   _lastTime = timestamp;
 
+  /* Poll gamepad every frame */
+  Input.pollGamepad();
+
+  /* Gamepad Start → pause / unpause */
+  if (Input.isGamepadStartPressed()) {
+    if (_state === GAME_STATES.PLAYING) {
+      _togglePause();
+    } else if (_state === GAME_STATES.PAUSED) {
+      _state = GAME_STATES.PLAYING;
+      UI.hideAll();
+    }
+  }
+
   /* ---- Only update gameplay in PLAYING state ---------------- */
   if (_state === GAME_STATES.PLAYING) {
     /* input */

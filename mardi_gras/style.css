@@ -260,6 +260,11 @@
   }
 }
 
+/* ---------- Gamepad: hide mobile controls ---------- */
+.mobile-controls-hidden {
+  display: none !important;
+}
+
 /* ---------- Utility ---------- */
 .no-select {
   user-select: none;

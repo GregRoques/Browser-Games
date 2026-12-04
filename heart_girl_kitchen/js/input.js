@@ -1,18 +1,22 @@
 /**
  * input.js — Heart Girl's Kitchen
  * =================================
- * Unified keyboard + touch input handling.
+ * Unified keyboard + touch + gamepad input handling.
  *
  * Desktop  : Arrow keys for movement, Space for action
  * Mobile   : Virtual D-pad + Action button (created in ui.js)
+ * Gamepad  : D-pad/analog for movement, face buttons for action
  *
  * Public API
  * ----------
  *   Input.init()              — attach event listeners
  *   Input.update()            — call once per frame; updates edge flags
+ *   Input.pollGamepad()       — call once per frame before game logic
  *   Input.direction()         — returns current DIR constant
  *   Input.isActionDown()      — true while action button held
  *   Input.isActionPressed()   — true only on the frame action was pressed
+ *   Input.isGamepadStartPressed() — true on the frame Start was pressed
+ *   Input.isGamepadActive()   — true if a gamepad is actively in use
  *   Input.reset()             — clear all state (e.g. on screen change)
  *   Input.isMobile()          — true if touch device detected
  */
@@ -35,6 +39,15 @@ let _prevAction = false;
 
 /** Detected as touch device */
 let _isMobile = false;
+
+/** Gamepad state (polled each frame) */
+const _gamepad = {
+  connected: false,
+  up: false, down: false, left: false, right: false,
+  action: false,
+  startPressed: false,
+  _prevButtons: {},
+};
 
 /* ---------------------------------------------------------------
    KEYBOARD EVENT HANDLERS
@@ -59,6 +72,88 @@ function _onKeyDown(e) {
  */
 function _onKeyUp(e) {
   _keys[e.key] = false;
+}
+
+/* ---------------------------------------------------------------
+   GAMEPAD POLLING
+   --------------------------------------------------------------- */
+
+/**
+ * Poll the first connected gamepad and update _gamepad state.
+ * Auto-hides mobile controls when a gamepad is actively used,
+ * and shows them again if the gamepad disconnects.
+ */
+function _pollGamepad() {
+  var gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+  var gp = null;
+
+  for (var i = 0; i < gamepads.length; i++) {
+    if (gamepads[i]) {
+      gp = gamepads[i];
+      break;
+    }
+  }
+
+  if (!gp) {
+    if (_gamepad.connected) {
+      _gamepad.connected = false;
+      var mc = document.getElementById('mobile-controls');
+      if (mc) mc.classList.remove('gamepad-active');
+    }
+    _gamepad.up = _gamepad.down = _gamepad.left = _gamepad.right = false;
+    _gamepad.action = false;
+    _gamepad.startPressed = false;
+    return;
+  }
+
+  // Left analog stick (axes 0 & 1) with deadzone
+  var ax0 = Math.abs(gp.axes[0]) > 0.15 ? gp.axes[0] : 0;
+  var ax1 = Math.abs(gp.axes[1]) > 0.15 ? gp.axes[1] : 0;
+
+  // D-pad buttons (standard mapping: 12=up, 13=down, 14=left, 15=right)
+  _gamepad.up    = !!(gp.buttons[12] && gp.buttons[12].pressed) || ax1 < -0.15;
+  _gamepad.down  = !!(gp.buttons[13] && gp.buttons[13].pressed) || ax1 > 0.15;
+  _gamepad.left  = !!(gp.buttons[14] && gp.buttons[14].pressed) || ax0 < -0.15;
+  _gamepad.right = !!(gp.buttons[15] && gp.buttons[15].pressed) || ax0 > 0.15;
+
+  // Fallback for non-standard controllers (d-pad on axes 6 & 7)
+  if (gp.mapping !== 'standard' && gp.axes.length > 7) {
+    if (gp.axes[7] < -0.5) _gamepad.up = true;
+    if (gp.axes[7] > 0.5) _gamepad.down = true;
+    if (gp.axes[6] < -0.5) _gamepad.left = true;
+    if (gp.axes[6] > 0.5) _gamepad.right = true;
+  }
+
+  // All face buttons → action (button 0=A/Cross, 1=B/Circle, 2=X/Square, 3=Y/Triangle)
+  _gamepad.action = !!(gp.buttons[0] && gp.buttons[0].pressed) ||
+                    !!(gp.buttons[1] && gp.buttons[1].pressed) ||
+                    !!(gp.buttons[2] && gp.buttons[2].pressed) ||
+                    !!(gp.buttons[3] && gp.buttons[3].pressed);
+
+  // Start button (9) — edge-detected
+  var startNow = !!(gp.buttons[9] && gp.buttons[9].pressed);
+  var startPrev = !!_gamepad._prevButtons[9];
+  _gamepad.startPressed = startNow && !startPrev;
+
+  // Store previous button state for edge detection
+  _gamepad._prevButtons = {};
+  for (var bi = 0; bi < gp.buttons.length; bi++) {
+    _gamepad._prevButtons[bi] = !!(gp.buttons[bi] && gp.buttons[bi].pressed);
+  }
+
+  // Only hide mobile controls once gamepad is actively used
+  // (prevents idle/paired Bluetooth controllers from hiding touch UI)
+  if (!_gamepad.connected) {
+    var active = Math.abs(ax0) > 0.5 || Math.abs(ax1) > 0.5;
+    for (var ai = 0; ai < gp.buttons.length && !active; ai++) {
+      if (gp.buttons[ai] && gp.buttons[ai].pressed) active = true;
+    }
+    if (active) {
+      _gamepad.connected = true;
+      var mc = document.getElementById('mobile-controls');
+      if (mc) mc.classList.add('gamepad-active');
+    }
+  }
 }
 
 /* ---------------------------------------------------------------
@@ -110,8 +205,8 @@ const Input = {
    * Per-frame update — snapshot previous state for edge detection.
    */
   update() {
-    /* copy current action state to prev */
-    _prevAction = _touch.action || _keys[' '] || _keys['z'] || false;
+    /* copy current action state to prev (includes gamepad) */
+    _prevAction = _touch.action || _keys[' '] || _keys['z'] || _gamepad.action || false;
     /* store previous keys */
     Object.keys(_keys).forEach(k => { _prevKeys[k] = _keys[k]; });
   },
@@ -129,10 +224,10 @@ const Input = {
    * @returns {number} DIR constant
    */
   direction() {
-    const up    = !!_keys['ArrowUp']    || _touch.up;
-    const down  = !!_keys['ArrowDown']  || _touch.down;
-    const left  = !!_keys['ArrowLeft']  || _touch.left;
-    const right = !!_keys['ArrowRight'] || _touch.right;
+    const up    = !!_keys['ArrowUp']    || _touch.up    || _gamepad.up;
+    const down  = !!_keys['ArrowDown']  || _touch.down  || _gamepad.down;
+    const left  = !!_keys['ArrowLeft']  || _touch.left  || _gamepad.left;
+    const right = !!_keys['ArrowRight'] || _touch.right || _gamepad.right;
     return _resolveDirection(up, down, left, right);
   },
 
@@ -141,7 +236,7 @@ const Input = {
    * @returns {boolean}
    */
   isActionDown() {
-    return !!_keys[' '] || !!_keys['z'] || _touch.action;
+    return !!_keys[' '] || !!_keys['z'] || _touch.action || _gamepad.action;
   },
 
   /**
@@ -149,7 +244,7 @@ const Input = {
    * @returns {boolean}
    */
   isActionPressed() {
-    const current = !!_keys[' '] || !!_keys['z'] || _touch.action;
+    const current = !!_keys[' '] || !!_keys['z'] || _touch.action || _gamepad.action;
     return current && !_prevAction;
   },
 
@@ -160,6 +255,8 @@ const Input = {
     Object.keys(_keys).forEach(k => { _keys[k] = false; });
     Object.keys(_prevKeys).forEach(k => { _prevKeys[k] = false; });
     _touch.up = _touch.down = _touch.left = _touch.right = _touch.action = false;
+    _gamepad.up = _gamepad.down = _gamepad.left = _gamepad.right = _gamepad.action = false;
+    _gamepad.startPressed = false;
     _prevAction = false;
   },
 
@@ -188,5 +285,28 @@ const Input = {
    */
   setTouchAction(state) {
     _touch.action = state;
+  },
+
+  /**
+   * Poll the gamepad. Call once per frame BEFORE game logic.
+   */
+  pollGamepad() {
+    _pollGamepad();
+  },
+
+  /**
+   * True only on the frame the gamepad Start button was pressed.
+   * @returns {boolean}
+   */
+  isGamepadStartPressed() {
+    return _gamepad.startPressed;
+  },
+
+  /**
+   * Whether a gamepad is actively in use.
+   * @returns {boolean}
+   */
+  isGamepadActive() {
+    return _gamepad.connected;
   }
 };
